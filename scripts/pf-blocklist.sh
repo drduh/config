@@ -33,15 +33,17 @@ if [[ "${action}" =~ ^([yY])$ ]] ; then
   printf "Checking threats ..."
   curl -sq \
     "https://pgl.yoyo.org/adservers/iplist.php?ipformat=&showintro=0&mimetype=plaintext" \
-    "https://www.binarydefense.com/banlist.txt" \
+    "https://binarydefense.com/banlist.txt" \
     "https://rules.emergingthreats.net/blockrules/compromised-ips.txt" \
     "https://rules.emergingthreats.net/fwrules/emerging-Block-IPs.txt" \
     "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level1.netset" \
     "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level2.netset" \
     "https://raw.githubusercontent.com/firehol/blocklist-ipsets/master/firehol_level3.netset" \
-    "https://isc.sans.edu/api/threatlist/shodan/shodan.txt" | \
+    "https://netapi.com/api2/netapi-compromised-ips.txt" | \
   grep -Ev "^192\.168\.|^10\.|172\.16\.|127\.0\.0\.0|0\.0\.0\.0|^#|#$" | \
   grep -E "^[0-9]" >> $threats
+  curl -sq "https://isc.sans.edu/api/threatlist/shodan/?json" | \
+    grep -Eo '"ipv4":"[0-9.]+"' | cut -d '"' -f 4 >> $threats
   wc -l $threats
 
   # https://bgp.he.net/
