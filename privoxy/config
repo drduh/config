@@ -4,6 +4,11 @@
 listen-address 127.0.0.1:8118
 #listen-address 192.168.1.1:8118
 
+#forward .example.com 127.0.0.1:8443
+#forward / 127.0.0.1:8443
+#forward .github.com .
+#forward 192.168.1.1 .
+
 confdir /etc/privoxy
 logdir  /var/log/privoxy
 logfile logfile
