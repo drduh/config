@@ -3,9 +3,7 @@ umask 077
 autoload -U colors && colors
 autoload -U compinit && compinit
 
-bindkey "^[[1;5C" vi-forward-word
 bindkey "^[[1;3C" forward-word
-bindkey "^[[1;5D" vi-backward-word
 bindkey "^[[1;3D" backward-word
 
 export today="$(date +%F)"
@@ -23,19 +21,7 @@ export SAVEHIST=${HISTSIZE}
 #export http_proxy="http://127.0.0.1:8118"
 #export https_proxy="http://127.0.0.1:8118"
 
-LANG="en_US.UTF-8"
-export LC_ADDRESS=${LANG}
-export LC_ALL=${LANG}
-export LC_COLLATE=${LANG}
-export LC_CTYPE=${LANG}
-export LC_IDENTIFICATION=${LANG}
-export LC_MEASUREMENT=${LANG}
-export LC_MESSAGES=${LANG}
-export LC_MONETARY=${LANG}
-export LC_NAME=${LANG}
-export LC_PAPER=${LANG}
-export LC_TELEPHONE=${LANG}
-export LC_TIME=${LANG}
+export LANG="en_US.UTF-8"
 export LESS="-FRX"
 export LESSCHARSET="utf-8"
 export LESSHISTFILE=-
@@ -283,6 +269,12 @@ function colours {
     printf "\x1b[38;5;${i}m${i}\n" | \
     tr "\n" " " ; done | fold -w 255 }
 
+function connectPrinter {
+  ssh -C -N -L 127.0.0.1:3631:127.0.0.1:631 printer }
+
+function connectVpn {
+  ssh -C -N -L 5555:127.0.0.1:8118 vpn }
+
 function convertEpoch {
   date -r "${1}" '+%m/%d/%Y-%H:%M:%S' }
 
@@ -328,7 +320,7 @@ function dump_ssl {
 
 function e {
   printf "%s entropy bits in %s characters at %s length\n" \
-    $(awk -S -v c="${1}" -v l="${2}" "BEGIN { print log(c^l)/log(2) }") \
+    $(awk -v c="${1}" -v l="${2}" "BEGIN { print l * log(c) / log(2) }") \
       "${1}" "${2}" }
 
 function encrypt {  # list preferred id last
@@ -347,6 +339,9 @@ function fail {
 
 function fd {
   find . -iname "*${1}*" -type d }
+
+function findDeleteEmpty {
+  find . -maxdepth 1 -type f -empty -delete }
 
 function firefoxHistory {
   sqlite3 "${1:=places.sqlite}" ".mode line" \
@@ -424,7 +419,7 @@ function rand {
       sed "-es/./ /"{1..64..16} ; done }
 
 function randMac {
-  openssl rand -hex 6 | sed 's/^\(.\)./\12/; s/../&:/g; s/:$//' }
+  openssl rand -hex 6 | sed 's/^../02/; s/../&:/g; s/:$//' }
 
 function resizeFirefox {
   xdotool windowsize \
@@ -493,9 +488,6 @@ function versionFirefox {
 function versionThunderbird {
   curl -s "https://product-details.mozilla.org/1.0/thunderbird_versions.json" |
     jq -r '.LATEST_THUNDERBIRD_VERSION' }
-
-function vpn {
-  ssh -C -N -L 5555:127.0.0.1:8118 vpn }
 
 function zshaddhistory {
   whence "${${(z)1}[1]}" >| /dev/null || return 1
