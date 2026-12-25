@@ -18,14 +18,19 @@
 	merge      = refs/heads/main
 [alias]
 	authors    = !git log --format='%aN <%aE>' | sort -u
+	bydate     = "!git log --no-renames --name-only --date=format-local:'%F %T' --format=%x09%cd | awk 'BEGIN { while ((\"git ls-files\" | getline f) > 0) tracked[f] } /^\\t/ { date = substr($0, 2); next } ($0 in tracked) && !seen[$0]++ { print date, $0 }' | sort"
 	count      = count-objects -vH
+	dc         = diff --cached
 	dif        = diff
+	diffc      = diff --color-words
 	diffmain   = diff main..HEAD
 	diffmstr   = diff master..HEAD
+	diffw      = diff --word-diff
 	ignored    = ls-files --others --ignored --exclude-standard
-	last       = !stat -f \"%Sm\" $(git rev-parse --show-toplevel)/.git/FETCH_HEAD
+	lastpull   = !stat -f \"%Sm\" $(git rev-parse --show-toplevel)/.git/FETCH_HEAD
 	lg         = log --graph --decorate --oneline
 	ll         = log --stat
 	og         = log
 	pending    = diff --cached origin/main
 	resetmain  = !git fetch origin && git reset --hard origin/main
+	undo       = reset --soft HEAD~1
