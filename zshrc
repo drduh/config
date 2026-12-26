@@ -3,9 +3,7 @@ umask 077
 autoload -U colors && colors
 autoload -U compinit && compinit
 
-bindkey "^[[1;5C" vi-forward-word
 bindkey "^[[1;3C" forward-word
-bindkey "^[[1;5D" vi-backward-word
 bindkey "^[[1;3D" backward-word
 
 export today="$(date +%F)"
@@ -23,19 +21,7 @@ export SAVEHIST=${HISTSIZE}
 #export http_proxy="http://127.0.0.1:8118"
 #export https_proxy="http://127.0.0.1:8118"
 
-LANG="en_US.UTF-8"
-export LC_ADDRESS=${LANG}
-export LC_ALL=${LANG}
-export LC_COLLATE=${LANG}
-export LC_CTYPE=${LANG}
-export LC_IDENTIFICATION=${LANG}
-export LC_MEASUREMENT=${LANG}
-export LC_MESSAGES=${LANG}
-export LC_MONETARY=${LANG}
-export LC_NAME=${LANG}
-export LC_PAPER=${LANG}
-export LC_TELEPHONE=${LANG}
-export LC_TIME=${LANG}
+export LANG="en_US.UTF-8"
 export LESS="-FRX"
 export LESSCHARSET="utf-8"
 export LESSHISTFILE=-
@@ -89,11 +75,15 @@ alias lo="libreoffice"
 alias logs="journalctl --follow"
 alias t="tail -f"
 alias v="vim -p"
-alias cat="cat -t"
 alias cp="cp -i"
 alias mv="mv -i"
 alias rebootfw="systemctl reboot --firmware-setup"
 alias rm="rm -i"
+alias vcat="cat -t"
+
+alias n="false"
+alias y="true"
+
 alias audio="pgrep pulseaudio||pulseaudio &;pacmd list-sinks|egrep '\*|card:'"
 alias audio_set="pacmd set-default-sink ${1}"
 alias bim="vim"
@@ -113,6 +103,7 @@ alias ff="firefox --ProfileManager --no-remote"
 alias fonts="fc-list : family | sort"
 alias fre="free -h"
 alias ftb="firejail --profile=firejailed-tor-browser ${HOME}/Browser/start-tor-browser"
+alias gc="git clone"
 alias gitadd="git add"
 alias gitcommit="git commit"
 alias gitdiff="git diff"
@@ -125,6 +116,7 @@ alias gorun="go run ."
 alias gp="for r in */.git ; do ( cd \$r/.. && git pull ; ) ; done"
 alias grep="grep --color --text"
 alias grepv="grep --invert-match"
+alias gut="git"
 alias html="html2text | tr -d '^I' | sed '/^[[:space:]]*$/d'"
 alias kiwix-serve="docker run -v ${HOME}/kiwix:/data -p 8080:8080 ghcr.io/kiwix/kiwix-serve '*.zim'"
 alias mailo="virsh --connect qemu:///system start 'openbsd' && sleep 10 && ssh -Y virtual -t thunderbird && virsh --connect qemu:///system shutdown 'openbsd'"
@@ -142,7 +134,6 @@ alias proc="ps axjf"
 alias rebootfw="systemctl reboot --firmware-setup"
 alias resize_view="xrandr --output Virtual1 --mode 1600x1200"
 alias sb="mokutil --sb-state"
-alias setcap_net="${ROOT} setcap cap_net_raw=eip ${1}"
 alias slow_startup="systemd-analyze blame"
 alias start_ollama="docker run --network=host -d --gpus=all -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama"
 alias start_webui="docker run --network=host -d -p 3000:8080 --add-host=host.docker.internal:host-gateway -v open-webui:/app/backend/data --name open-webui --restart always ghcr.io/open-webui/open-webui:latest"
@@ -150,6 +141,7 @@ alias tb="thunderbird --ProfileManager --no-remote"
 alias test_sound="aplay -d 0 /usr/share/sounds/alsa/Front_Center.wav"
 alias update="sudo apt update && sudo apt -y upgrade"
 alias utc="date -u '+%Y.%m.%dT%H:%M'"
+alais uuid="uuidgen"
 alias vm="virt-manager"
 alias vnc_start="x0vncserver -passwordfile ~/.vnc/passwd -display :0"
 alias vnc_tv="ssh -Y tv -t remmina -c /home/media/.local/share/remmina/group_vnc_quick-connect_127-0-0-1-5900.remmina"
@@ -233,7 +225,8 @@ function bat {
     grep -E "state|to\ full|percentage" || apm }
 
 function calc {
-  awk -S "BEGIN { print "$*" }" }
+  awk -S -v OFMT='%.10g' "BEGIN { print $* }"
+}
 
 function calc_grow {
   printf "%s at %s for %s:\n" \
@@ -275,6 +268,12 @@ function colours {
   for i in {001..255} ; do \
     printf "\x1b[38;5;${i}m${i}\n" | \
     tr "\n" " " ; done | fold -w 255 }
+
+function connectPrinter {
+  ssh -C -N -L 127.0.0.1:3631:127.0.0.1:631 printer }
+
+function connectVpn {
+  ssh -C -N -L 5555:127.0.0.1:8118 vpn }
 
 function convertEpoch {
   date -r "${1}" '+%m/%d/%Y-%H:%M:%S' }
@@ -321,7 +320,7 @@ function dump_ssl {
 
 function e {
   printf "%s entropy bits in %s characters at %s length\n" \
-    $(awk -S -v c="${1}" -v l="${2}" "BEGIN { print log(c^l)/log(2) }") \
+    $(awk -v c="${1}" -v l="${2}" "BEGIN { print l * log(c) / log(2) }") \
       "${1}" "${2}" }
 
 function encrypt {  # list preferred id last
@@ -340,6 +339,9 @@ function fail {
 
 function fd {
   find . -iname "*${1}*" -type d }
+
+function findDeleteEmpty {
+  find . -maxdepth 1 -type f -empty -delete }
 
 function firefoxHistory {
   sqlite3 "${1:=places.sqlite}" ".mode line" \
@@ -369,7 +371,7 @@ function mem {
 function myip {
   curl -fs --max-time 5 'https://icanhazip.com' ||
   curl -fs --max-time 5 'https://am.i.mullvad.net/ip' ||
-  dig +short @resolver1.opendns.com myip.opendns.com A }
+  dig @208.67.222.222 A myip.opendns.com +short +time=2 +tries=1 }
 
 function pdf {
   mupdf -r 180 -C FDF6E3 "${1}" }
@@ -417,7 +419,7 @@ function rand {
       sed "-es/./ /"{1..64..16} ; done }
 
 function randMac {
-  openssl rand -hex 6 | sed "s/\(..\)/\1:/g; s/.$//" }
+  openssl rand -hex 6 | sed 's/^../02/; s/../&:/g; s/:$//' }
 
 function resizeFirefox {
   xdotool windowsize \
@@ -438,6 +440,12 @@ function secret {
   gpg --armor --symmetric \
       --output ${output} \
       "${1}" && echo "${1} -> ${output}" }
+
+function selfie {
+  local out="${1:-$HOME/Pictures/selfie_$(date +%Y%m%d_%H%M%S).jpg}"
+  ffmpeg -hide_banner -loglevel error -y \
+    -f video4linux2 -input_format h264 -video_size 2560x1440 -framerate 30 \
+    -i /dev/video0 -ss 2 -frames:v 1 -q:v 2 -update 1 "$out" }
 
 function sortAddr {
   sort -t . -k 1,1n -k 2,2n -k 3,3n -k 4,4n "${@}" }
@@ -481,16 +489,13 @@ function versionThunderbird {
   curl -s "https://product-details.mozilla.org/1.0/thunderbird_versions.json" |
     jq -r '.LATEST_THUNDERBIRD_VERSION' }
 
-function vpn {
-  ssh -C -N -L 5555:127.0.0.1:8118 vpn }
-
 function zshaddhistory {
   whence "${${(z)1}[1]}" >| /dev/null || return 1
   local line cmd
   line=${1%%$'\n'}
   cmd=${line%% *}
   [[ ${#line} -ge 5 \
-    && ${cmd} != (apm|apt-cache|b|base64|bzip2|cal|calc|cat|cd|chmod|convert|cp|curl|cvs|date|df|dig|dimages|disklabel|dmesg|doas|download|du|e|egrep|enc|ent|et|exiftool|f|fdisk|feh|ffplay|file|firejail|gimp|git|gpg|grep|hdiutil|head|hostname|ifconfig|kill|less|libreoffice|lp|ls|mail|make|man|mem|mkdir|mnt|mount|mpv|mv|myip|nc|nvtop|openssl|patch|pdf|pdfinfo|pgrep|ping|pkg_info|pkill|proc|ps|pylint|rand|rand_pass|rm|rsync|scp|screenfetch|scrot|set|sha256|secret|sort|srm|ssh|ssh-keygen|startx|stat|strip|sudo|sysctl|tar|tmux|top|umount|uname|unzip|upload|uptime|useradd|vlc|vi|vim|wc|wget|which|whoami|whois|wireshark|xclip|xxd|ykman|yt|./pwd.sh|./purse.sh)
+    && ${cmd} != (apm|apt-cache|b|base64|bzip2|cal|calc|cat|cd|chmod|convert|cp|curl|cvs|date|df|dig|dimages|disklabel|dmesg|doas|download|du|e|egrep|enc|ent|et|exiftool|f|fdisk|feh|ffplay|file|firejail|gimp|git|gpg|grep|hdiutil|head|hostname|ifconfig|kill|less|libreoffice|lp|ls|mail|make|man|mem|mkdir|mnt|mount|mpv|mv|myip|nc|nvtop|openssl|patch|pdf|pdfinfo|pgrep|ping|pkg_info|pkill|proc|ps|pylint|rand|rand_pass|rm|rsync|sched|scp|screenfetch|scrot|set|sha256|secret|sort|srm|ssh|ssh-keygen|startx|stat|strip|sudo|sysctl|tar|tmux|top|umount|uname|unzip|upload|uptime|useradd|vlc|vi|vim|wc|wget|which|whoami|whois|wireshark|xclip|xxd|ykman|yt|./pwd.sh|./purse.sh)
   ]]
 }
 
