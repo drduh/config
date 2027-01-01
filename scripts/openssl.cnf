@@ -59,7 +59,7 @@ organizationalUnitName  = optional
 stateOrProvinceName     = optional
 
 [ v3_ca ]
-authorityKeyIdentifier = keyid:always,issuer
+#authorityKeyIdentifier = keyid:always,issuer
 basicConstraints       = critical,CA:true
 subjectKeyIdentifier   = hash
 #keyUsage              = cRLSign, keyCertSign

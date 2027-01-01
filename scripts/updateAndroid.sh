@@ -44,11 +44,13 @@ urlFirefox="https://archive.mozilla.org/pub/fenix/releases"
 urlOsmand="https://download.osmand.net/releases"
 urlSignal="https://updates.signal.org/android/latest.json"
 
-userAgent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:153.0) Gecko/20100101 Firefox/153.0"
+userAgent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0"
 cmdCurl=(
   curl
   --proto =https
   --tlsv1.2
+  --fail
+  --retry 2
   --user-agent "${userAgent}"
   --connect-timeout 5
   --silent
@@ -82,9 +84,12 @@ printValid() {
 }
 
 download() {
-  # Download and save file, or exit on error.
-  "${cmdCurl[@]}" --location -O "${1}" ||
-    fail "could not download '${1}'"
+  # Download to temp file and move on success, or exit on error.
+  local url="${1}" dest
+  dest="$(basename "${url}")"
+  "${cmdCurl[@]}" --location -o "${dest}.part" "${url}" ||
+    { rm -f "${dest}.part" ; fail "could not download '${url}'" ; }
+  mv "${dest}.part" "${dest}"
 }
 
 verify() {

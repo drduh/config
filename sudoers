@@ -35,6 +35,7 @@ Cmnd_Alias NETWORK = \
 	/usr/sbin/ntpdate -uv 192.168.1.1, \
 	/usr/sbin/route add -net 10.8.1.1 netmask 255.255.255.0 gw 192.168.1.1, \
 	/usr/sbin/service dnsmasq restart, \
+	/usr/sbin/service gone restart, \
 	/usr/sbin/service networking restart, \
 	/usr/sbin/service ntp restart, \
 	/usr/sbin/service ntpsec restart, \

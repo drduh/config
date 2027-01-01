@@ -4,11 +4,15 @@
 # Generates RSA PKI with root, server and client certificates
 
 #set -x # uncomment to debug
+
+set -o errexit
 set -o errtrace
 set -o nounset
 set -o pipefail
 
 umask 077
+
+export LC_ALL="C"
 
 # Directory to save output materials
 readonly MATS="pki"
@@ -18,7 +22,7 @@ readonly MATS="pki"
 readonly OPENSSL="/usr/bin/openssl"
 
 # Path to openssl configuration
-readonly OPENSSL_CONF="./openssl.cnf"
+readonly OPENSSL_CNF="./openssl.cnf"
 
 # Days to self-sign CA for (1 year - 15 days)
 readonly CA_DAYS="350"
@@ -33,76 +37,148 @@ readonly KEYSIZE="4096"
 readonly DEFAULT_MD="sha384"
 
 # Serial number size (in bytes)
-readonly SERIAL_SIZE=32
+readonly SERIAL_SIZE=16
 
-if [[ ! -x ${OPENSSL} ]] ; then
-  printf "need ${OPENSSL}\n" ; exit 1
-fi
-
-if [[ ! -f ${OPENSSL_CONF} ]] ; then
-  printf "need ${OPENSSL_CONF}\n" ; exit 1
-fi
-
-fail () {
-  # Print an error in red and exit.
-  tput setaf 1 ; printf "\nERROR: %s\n" "${1}" ; tput sgr0
-  exit 1
+timestamp() { # Format current date and time.
+  date +"%A %b %d %H:%M:%S"
 }
 
-# Generate random common name strings or set custom ones
-readonly RAND_FUNC="$(LC_ALL=C tr -dc '[:upper:]' < /dev/urandom | fold -w 6 | head -1)"
-for cn in CA SERVER CLIENT ; do
-  export ${cn}="${cn}-${RAND_FUNC}"
-  #CA="My CA"
-  #SERVER="My Server"
-  #CLIENT="My Client"
-done
+log() { # Print formatted and timestamped events.
+  local color="${1}"
+  shift
+  tput setaf "${color}" 2>/dev/null || true
+  printf '(%s) %s\n' "$(timestamp)" "$*"
+  tput sgr0 2>/dev/null || true
+}
 
-# Prepare output directory
-mkdir -p ${MATS} >/dev/null
+fail() { log 1 "$@"; exit 1; }
 
-# Generate keys
-for key in ca server client ; do
-  if [[ ! -f "${MATS}/${key}.key" ]] ; then
-    ${OPENSSL} genrsa -out ${MATS}/${key}.key ${KEYSIZE}
+init_openssl_bin() { # Check for valid OpenSSL binary.
+  [[ -x "${OPENSSL}" ]] || fail "need ${OPENSSL}"
+}
+
+init_openssl_cnf() { # Check for OpenSSL configuration.
+  [[ -f "${OPENSSL_CNF}" ]] || fail "need ${OPENSSL_CNF}"
+}
+
+init_mats_dir() { # Create output directory.
+  mkdir -p "${MATS}"
+}
+
+init_cert_suffix() { # Select suffix for common names.
+  local letters
+  letters="$(head -c 512 /dev/urandom | tr -dc '[:upper:]')"
+  CERT_SUFFIX="${letters:0:6}"
+}
+
+gen_cert_serial() { # Generate a random hex serial number.
+  $OPENSSL rand -hex "${SERIAL_SIZE}"
+}
+
+preflight() {
+  init_openssl_bin
+  init_openssl_cnf
+  init_mats_dir
+  init_cert_suffix
+}
+
+gen_private_key() { # Generate private key unless one exists.
+  if [[ ! -f "${MATS}/${1}.key" ]]; then
+    $OPENSSL genrsa -out "${MATS}/${1}.key" "${KEYSIZE}"
   fi
-done
+}
 
-# Self-sign authority certificate
-${OPENSSL} req -new -x509 -days ${CA_DAYS} -${DEFAULT_MD} \
-  -subj "/CN=${CA}" \
-  -config ${OPENSSL_CONF} -extensions v3_ca \
-  -set_serial "0x$(${OPENSSL} rand -hex ${SERIAL_SIZE})" \
-  -key ${MATS}/ca.key -out ${MATS}/ca.pem || \
-    fail "failed to sign certificate authority"
+gen_signing_req() { # Generate CSR.
+  $OPENSSL req \
+    -new \
+    -"${DEFAULT_MD}" \
+    -subj "/CN=${2}" \
+    -key "${MATS}/${1}.key" \
+    -out "${MATS}/${1}.csr"
+}
 
-# Create server request
-${OPENSSL} req -new -${DEFAULT_MD} -subj "/CN=${SERVER}" \
-  -key ${MATS}/server.key -out ${MATS}/server.csr
+self_sign_cert() { # Self-sign certificate authority unless one exists.
+  if [[ ! -f "${MATS}/${1}.pem" ]]; then
+    $OPENSSL req \
+      -new \
+      -x509 \
+      -days "${CA_DAYS}" \
+      -"${DEFAULT_MD}" \
+      -subj "/CN=${2}" \
+      -config "${OPENSSL_CNF}" \
+      -extensions v3_ca \
+      -set_serial "0x$(gen_cert_serial)" \
+      -key "${MATS}/${1}.key" \
+      -out "${MATS}/${1}.pem" ||
+      fail "failed to sign certificate authority"
+  fi
+}
 
-# Sign server certificate
-${OPENSSL} x509 -req -days ${CERT_DAYS} -${DEFAULT_MD} \
-  -extfile ${OPENSSL_CONF} -extensions tls_server \
-  -set_serial "0x$(${OPENSSL} rand -hex ${SERIAL_SIZE})" \
-  -CA ${MATS}/ca.pem -CAkey ${MATS}/ca.key \
-  -in ${MATS}/server.csr -out ${MATS}/server.pem 2>/dev/null
+sign_with_ca() { # Sign with certificate authority.
+  $OPENSSL x509 \
+    -req \
+    -days "${CERT_DAYS}" \
+    -"${DEFAULT_MD}" \
+    -extfile "${OPENSSL_CNF}" \
+    -extensions "${2}" \
+    -set_serial "0x$(gen_cert_serial)" \
+    -CA "${MATS}/ca.pem" \
+    -CAkey "${MATS}/ca.key" \
+    -in "${MATS}/${1}.csr" \
+    -out "${MATS}/${1}.pem"
+}
 
-# Create client request
-${OPENSSL} req -new -${DEFAULT_MD} -subj "/CN=${CLIENT}" \
-  -key ${MATS}/client.key -out ${MATS}/client.csr
+get_cert_detail() { # Print certificate details.
+  printf '%0.s=' {1..80}
+  printf '\n'
+  $OPENSSL x509 \
+    -noout \
+    -issuer \
+    -subject \
+    -dates \
+    -serial \
+    -fingerprint \
+    -sha256 \
+    -in "${MATS}/${1}.pem" |
+    while IFS='=' read -r key value; do
+      key=${key/sha256 Fingerprint/SHA-256}
+      printf '| %-10s %s\n' "$key:" "$value"
+    done
+  printf '%0.s=' {1..80}
+  printf '\n'
+}
 
-# Sign client certificate
-${OPENSSL} x509 -req -days ${CERT_DAYS} -${DEFAULT_MD} \
-  -extfile ${OPENSSL_CONF} -extensions tls_client \
-  -set_serial "0x$(${OPENSSL} rand -hex ${SERIAL_SIZE})" \
-  -CA ${MATS}/ca.pem -CAkey ${MATS}/ca.key \
-  -in ${MATS}/client.csr -out ${MATS}/client.pem 2>/dev/null
+gen_cred_ca() { # Create certificate authority credentials.
+  local credName="${1:-ca}" commonName="${2:-CA-${CERT_SUFFIX}}"
+  gen_private_key "$credName"
+  self_sign_cert  "$credName" "$commonName"
+  get_cert_detail "$credName"
+}
 
-# Print materials
-for cert in ca server client ; do
-  printf "\n**** %s ****\n" "${cert}"
-  ${OPENSSL} x509 -subject -issuer -enddate -serial \
-    -fingerprint -sha256 -noout -in ${MATS}/${cert}.pem
-  printf "*%.0s" {1..16}
-done
+gen_cred_server() { # Create server credentials.
+  local credName="${1:-server}" commonName="${2:-SERVER-${CERT_SUFFIX}}"
+  gen_private_key "$credName"
+  gen_signing_req "$credName" "$commonName"
+  sign_with_ca    "$credName" tls_server
+  get_cert_detail "$credName"
+}
 
+gen_cred_client() { # Create client credentials.
+  local credName="${1:-client}" commonName="${2:-CLIENT-${CERT_SUFFIX}}"
+  gen_private_key "$credName"
+  gen_signing_req "$credName" "$commonName"
+  sign_with_ca    "$credName" tls_client
+  get_cert_detail "$credName"
+}
+
+# 0. Check tools, create output directory and pick name suffix
+preflight
+
+# 1. Generate certificate authority credential
+gen_cred_ca "ca"
+
+# 2. Generate server credential
+gen_cred_server "server"
+
+# 3. Generate client credential
+gen_cred_client "client"

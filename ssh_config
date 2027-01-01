@@ -1,41 +1,41 @@
 # https://github.com/drduh/config/blob/main/ssh_config
 # https://linux.die.net/man/5/ssh_config
 
-#Host r route router
-#  HostName 192.168.1.1
-#  IdentityFile ~/.ssh/router
-#  Port 2400
-#  User sysadm
+Host r route router router.local
+  HostName 192.168.1.1
+  Port 2400
+  User sysadm
+  IdentityFile ~/.ssh/router
 
-Host github.com
+Host g github github.com
+  HostName github.com
   User git
   ControlMaster no
-  IdentitiesOnly yes
   IdentityFile ~/.ssh/github
-  MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com,hmac-sha2-512,hmac-sha2-256,umac-128@openssh.com
 
 Host *
-  #ControlMaster auto
-  #ControlPath ~/.ssh/ctl-%r@%h:%p
-  #ControlPersist 300
   AddressFamily inet
   ConnectTimeout 10
-  HashKnownHosts yes
-  VisualHostKey yes
+  ServerAliveInterval 300
+  ServerAliveCountMax 2
+
   PasswordAuthentication no
-  ChallengeResponseAuthentication no
+  KbdInteractiveAuthentication no
+  IdentitiesOnly yes
+
   StrictHostKeyChecking ask
   VerifyHostKeyDNS yes
+  HashKnownHosts yes
+  VisualHostKey yes
+
   ForwardAgent no
   ForwardX11 no
   ForwardX11Trusted no
-  ServerAliveInterval 300
-  ServerAliveCountMax 2
-  # ssh -Q cipher
+
+  ControlMaster auto
+  ControlPath ~/.ssh/ctl-%C
+  ControlPersist 300
+
   Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com
-  # ssh -Q mac
-  MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com
-  # ssh -Q kex
-  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256,diffie-hellman-group16-sha512
-  # ssh -Q key
-  HostKeyAlgorithms rsa-sha2-512,rsa-sha2-256,ssh-ed25519
+  KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,curve25519-sha256
+  HostKeyAlgorithms ssh-ed25519,rsa-sha2-512,rsa-sha2-256
